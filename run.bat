@@ -3,7 +3,8 @@ chcp 65001 >nul
 cd /d "%~dp0"
 if not exist .venv (
   echo 第一次运行：创建虚拟环境并安装依赖...
-  python -m venv .venv || goto :err
+  rem 优先用 py 启动器：Windows 自带的 python 可能只是应用商店的占位程序
+  py -3 -m venv .venv 2>nul || python -m venv .venv || goto :err
   .venv\Scripts\python -m pip install --upgrade pip
   .venv\Scripts\python -m pip install -r requirements.txt || goto :err
 )

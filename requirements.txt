@@ -1,8 +1,11 @@
 fastapi>=0.110
-uvicorn>=0.29
+uvicorn[standard]>=0.29   # [standard] 带 websockets，界面靠 WebSocket 通信
 openai>=1.40
 faster-whisper>=1.0
 pypdf>=4.0
 pyyaml>=6.0
 numpy>=1.24
 PyAudioWPatch>=0.2.12; sys_platform == "win32"
+# NVIDIA 显卡上跑 Whisper 需要的 CUDA 库（没有 N 卡会自动用 CPU，装了也无害）
+nvidia-cublas-cu12; sys_platform == "win32"
+nvidia-cudnn-cu12>=9,<10; sys_platform == "win32"

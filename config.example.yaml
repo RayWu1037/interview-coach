@@ -3,12 +3,16 @@
 llm:
   # OpenAI:  https://api.openai.com/v1            api_key_env: OPENAI_API_KEY   model: gpt-4o-mini
   # Claude:  https://api.anthropic.com/v1/         api_key_env: ANTHROPIC_API_KEY model: claude-sonnet-5-5
-  # Ollama:  http://localhost:11434/v1             api_key_env: ""               model: qwen2.5:14b
+  # Ollama:  http://localhost:11434/v1             api_key_env: ""               model: interview-coach-llm
   # DeepSeek: https://api.deepseek.com/v1          api_key_env: DEEPSEEK_API_KEY model: deepseek-chat
-  base_url: https://api.openai.com/v1
-  api_key_env: OPENAI_API_KEY
-  model: gpt-4o-mini
+  # 默认：本地 Ollama 跑无审查版 Qwen3 8B（setup_local_llm.bat 会下载并建好 interview-coach-llm）
+  base_url: http://localhost:11434/v1
+  api_key_env: ""
+  model: interview-coach-llm
   temperature: 0.4
+  # 只对 Ollama 生效：关掉 Qwen3 的思考过程，出字更快。用 OpenAI/Claude 时删掉这两行
+  extra_body:
+    reasoning_effort: none
 
 asr:
   model: small.en        # tiny.en / base.en / small.en / medium.en / large-v3（中英混合用 large-v3）

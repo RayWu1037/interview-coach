@@ -1,7 +1,16 @@
 """本地语音转写：faster-whisper。"""
+import os
+import sys
 import threading
+from pathlib import Path
 
 import numpy as np
+
+# Windows：pip 装的 nvidia-cublas-cu12 / nvidia-cudnn-cu12 的 DLL 不在默认搜索路径，手动加上
+if sys.platform == "win32":
+    for _bin in (Path(sys.prefix) / "Lib" / "site-packages" / "nvidia").glob("*/bin"):
+        os.add_dll_directory(str(_bin))
+        os.environ["PATH"] = str(_bin) + os.pathsep + os.environ.get("PATH", "")
 
 
 class ASR:

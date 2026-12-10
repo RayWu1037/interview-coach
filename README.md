@@ -12,8 +12,12 @@
 ## 第一次使用
 
 1. 把简历放到 `profile/resume.pdf`，JD 粘贴到 `profile/job.md`，补充经历写到 `profile/notes.md`。
-2. 设置 API key 环境变量，例如 PowerShell：`setx OPENAI_API_KEY "sk-..."`（设置完重开终端）。
-   用 Ollama 就不需要 key，把 `config.yaml` 里的 `base_url` 改成 `http://localhost:11434/v1`。
+2. 默认用本地模型：装好 [Ollama](https://ollama.com/download) 后双击 `setup_local_llm.bat`，
+   会下载无审查版 Qwen3 8B（`huihui_ai/qwen3-abliterated:8b`，约 5 GB）并建好 `interview-coach-llm`（8K 上下文）。
+   8 GB 显存的显卡建议让 Ollama 用 8-bit KV 缓存，8K 上下文才能全放进显卡（设完重启 Ollama）：
+   `setx OLLAMA_FLASH_ATTENTION 1` 和 `setx OLLAMA_KV_CACHE_TYPE q8_0`。
+   想改用云端模型：在 `config.yaml` 里换 `base_url` / `model`，删掉 `extra_body`，
+   再设置 API key 环境变量，例如 `setx OPENAI_API_KEY "sk-..."`（设置完重开终端）。
 3. 双击 `run.bat`。第一次会创建 `.venv` 并安装依赖，然后自动打开 http://127.0.0.1:8765 。
    第一次启动还会下载 Whisper 模型（small.en 约 500 MB），状态栏显示 `ready` 后才能录音。
 

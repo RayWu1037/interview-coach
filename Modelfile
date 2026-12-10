@@ -1,0 +1,6 @@
+# 本地模型：无审查（abliterated）Qwen3 8B，Q4_K_M 约 5 GB，8 GB 显存可全放进显卡。
+# 建模型：ollama create interview-coach-llm -f Modelfile
+FROM huihui_ai/qwen3-abliterated:8b
+
+# 简历 + JD + 笔记 + 对话历史容易超过默认上下文，开到 8K
+PARAMETER num_ctx 8192
