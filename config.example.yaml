@@ -1,0 +1,50 @@
+# 复制成 config.yaml 再改。API key 放在环境变量里，不要写进文件。
+
+llm:
+  # OpenAI:  https://api.openai.com/v1            api_key_env: OPENAI_API_KEY   model: gpt-4o-mini
+  # Claude:  https://api.anthropic.com/v1/         api_key_env: ANTHROPIC_API_KEY model: claude-sonnet-5-5
+  # Ollama:  http://localhost:11434/v1             api_key_env: ""               model: qwen2.5:14b
+  # DeepSeek: https://api.deepseek.com/v1          api_key_env: DEEPSEEK_API_KEY model: deepseek-chat
+  base_url: https://api.openai.com/v1
+  api_key_env: OPENAI_API_KEY
+  model: gpt-4o-mini
+  temperature: 0.4
+
+asr:
+  model: small.en        # tiny.en / base.en / small.en / medium.en / large-v3（中英混合用 large-v3）
+  device: auto           # auto 先试 GPU，失败自动用 CPU
+  compute_type: auto
+  language: en
+  beam_size: 5
+  # 给 Whisper 的专业词提示，能减少听错
+  hint_words: "Sharpe ratio, Black-Scholes, Brownian motion, martingale, Ito's lemma, PCA, regression, overfitting, alpha, factor, backtest, pandas, numpy, C++, Python"
+
+audio:
+  sources: [system, mic]   # system = 电脑播放的声音（对方），mic = 你自己
+  silence_seconds: 0.8     # 静音多久算一句话结束
+  min_speech_seconds: 0.6
+  threshold_mult: 3.0      # 越大越不敏感
+
+language:
+  answer: English                 # 参考答案的语言
+  feedback: Simplified Chinese    # 点评的语言
+
+profile:                 # 相对本文件夹的路径
+  resume: profile/resume.pdf
+  job: profile/job.md
+  notes: profile/notes.md
+
+practice:
+  categories:
+    - behavioral
+    - resume deep-dive
+    - probability / brainteaser
+    - statistics & econometrics
+    - stochastic calculus & derivatives pricing
+    - Python / data structures & algorithms
+    - machine learning for finance
+    - market & trading intuition
+
+server:
+  port: 8765
+  open_browser: true

@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+config.yaml
+history/
+# 个人资料不上传；换电脑后自己放
+profile/resume.pdf
+profile/*.pdf

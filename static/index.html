@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Interview Coach</title>
+<link rel="stylesheet" href="/static/vendor/katex.min.css">
+<script src="/static/vendor/katex.min.js"></script>
+<script src="/static/vendor/marked.min.js"></script>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#6b7280; --line:#e3e6eb; --accent:#2f6fde; --red:#d64545; --green:#2e8b57; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.55 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:16px; padding:10px 20px; background:var(--card); border-bottom:1px solid var(--line); }
+  header h1 { font-size:17px; margin:0; }
+  .tabs button { border:0; background:none; padding:6px 12px; font-size:15px; cursor:pointer; color:var(--muted); border-radius:6px; }
+  .tabs button.on { background:#e8effc; color:var(--accent); font-weight:600; }
+  #status { margin-left:auto; font-size:13px; color:var(--muted); }
+  main { display:grid; grid-template-columns: 380px 1fr; gap:16px; padding:16px 20px; height:calc(100vh - 52px); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; display:flex; flex-direction:column; min-height:0; }
+  .card h2 { font-size:14px; margin:0 0 8px; color:var(--muted); font-weight:600; }
+  .scroll { overflow:auto; flex:1; min-height:0; }
+  textarea, select { width:100%; font:inherit; border:1px solid var(--line); border-radius:8px; padding:8px; resize:vertical; }
+  .row { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  button.b { border:1px solid var(--line); background:var(--card); padding:7px 14px; border-radius:8px; cursor:pointer; font:inherit; }
+  button.b.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.b.danger { background:var(--red); border-color:var(--red); color:#fff; }
+  button.b:disabled { opacity:.5; cursor:default; }
+  .line { padding:4px 0; border-bottom:1px dashed var(--line); font-size:14px; }
+  .line .who { font-size:12px; font-weight:600; margin-right:6px; }
+  .line.system .who { color:var(--accent); } .line.mic .who { color:var(--green); }
+  .md { font-size:15px; } .md h3 { font-size:15px; margin:14px 0 4px; }
+  .md pre { background:#f2f4f7; padding:10px; border-radius:6px; overflow:auto; }
+  .md code { font-family:Consolas,monospace; font-size:13px; }
+  .hint { font-size:12px; color:var(--muted); margin-top:6px; }
+  .question { font-size:17px; font-weight:600; padding:10px; background:#f2f6fd; border-radius:8px; min-height:48px; }
+  .hidden { display:none !important; }
+  .err { position:fixed; bottom:16px; right:16px; background:var(--red); color:#fff; padding:10px 14px; border-radius:8px; max-width:420px; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--red); margin-right:6px; animation:p 1s infinite; }
+  .b.danger .dot { background:#fff; }
+  @keyframes p { 50% { opacity:.3; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Interview Coach</h1>
+  <div class="tabs"><button data-tab="practice" class="on">模拟面试</button><button data-tab="assist">问答助手</button></div>
+  <div id="status">连接中…</div>
+</header>
+
+<!-- 模拟面试 -->
+<main id="tab-practice">
+  <section class="card">
+    <h2>题目</h2>
+    <select id="category"></select>
+    <div class="row"><button class="b primary" id="nextQ">出一道题</button>
+      <label style="font-size:13px;display:flex;align-items:center;gap:4px"><input type="checkbox" id="speak" checked>朗读题目</label></div>
+    <div class="question" id="pq" style="margin-top:12px">点「出一道题」开始</div>
+    <h2 style="margin-top:16px">我的回答</h2>
+    <textarea id="myAnswer" rows="9" placeholder="点「开始作答」口头回答，或直接在这里打字"></textarea>
+    <div class="row">
+      <button class="b" id="recBtn">开始作答</button>
+      <button class="b primary" id="submitBtn">提交点评</button>
+    </div>
+    <div class="hint">Ctrl+Enter：开始 / 结束作答　·　Ctrl+Shift+Enter：提交点评</div>
+  </section>
+  <section class="card"><h2>点评</h2><div class="scroll md" id="feedback"></div></section>
+</main>
+
+<!-- 问答助手 -->
+<main id="tab-assist" class="hidden">
+  <section class="card">
+    <h2>实时转写</h2>
+    <div class="scroll" id="transcript"></div>
+    <h2 style="margin-top:10px">当前问题（可编辑）</h2>
+    <textarea id="question" rows="4" placeholder="对方说的话会自动填进来，也可以直接输入"></textarea>
+    <div class="row">
+      <button class="b" id="liveBtn">开始监听</button>
+      <button class="b primary" id="answerBtn">生成答案</button>
+      <button class="b" id="diffBtn">换个答案</button>
+      <button class="b" id="clearBtn">清空</button>
+    </div>
+    <div class="hint">Ctrl+Enter：未监听时开始监听，监听中生成答案</div>
+  </section>
+  <section class="card"><h2>参考答案</h2><div class="scroll md" id="answer"></div></section>
+</main>
+
+<div class="err hidden" id="err"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let st = {}, tab = 'practice', ws;
+const buf = { answer:'', feedback:'' };
+let pendingRender = {};
+
+function renderMd(src) {
+  const maths = [];
+  src = src.replace(/\$\$([\s\S]+?)\$\$/g, (m, t) => { maths.push([t, true]); return `@@M${maths.length-1}@@`; })
+           .replace(/\$([^$\n]+?)\$/g, (m, t) => { maths.push([t, false]); return `@@M${maths.length-1}@@`; });
+  return marked.parse(src).replace(/@@M(\d+)@@/g, (m, i) => {
+    const [t, d] = maths[+i];
+    try { return katex.renderToString(t, { displayMode: d, throwOnError: false }); } catch { return t; }
+  });
+}
+function scheduleRender(kind) {
+  if (pendingRender[kind]) return;
+  pendingRender[kind] = requestAnimationFrame(() => {
+    pendingRender[kind] = 0;
+    const el = $(kind); el.innerHTML = renderMd(buf[kind]); el.scrollTop = el.scrollHeight;
+  });
+}
+function showErr(msg) {
+  const e = $('err'); e.textContent = msg; e.classList.remove('hidden');
+  clearTimeout(showErr.t); showErr.t = setTimeout(() => e.classList.add('hidden'), 6000);
+}
+function send(o) { ws.readyState === 1 ? ws.send(JSON.stringify(o)) : showErr('与本地服务断开了'); }
+
+function updateUI() {
+  const p = st.profile || {};
+  $('status').textContent = `语音：${st.asr || '-'}　模型：${st.model || '-'}　简历 ${p.resume||0} 字 / JD ${p.job||0} 字` + (st.busy ? '　生成中…' : '');
+  $('liveBtn').innerHTML = st.live ? '<span class="dot"></span>停止监听' : '开始监听';
+  $('liveBtn').className = 'b' + (st.live ? ' danger' : '');
+  $('recBtn').innerHTML = st.recording ? '<span class="dot"></span>结束作答' : '开始作答';
+  $('recBtn').className = 'b' + (st.recording ? ' danger' : '');
+  for (const id of ['answerBtn','diffBtn','nextQ','submitBtn']) $(id).disabled = !!st.busy;
+}
+
+function connect() {
+  ws = new WebSocket(`ws://${location.host}/ws`);
+  ws.onclose = () => { $('status').textContent = '与本地服务断开，3 秒后重连…'; setTimeout(connect, 3000); };
+  ws.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    switch (m.type) {
+      case 'status': st = m; updateUI(); break;
+      case 'error': showErr(m.msg); break;
+      case 'transcript': {
+        const d = document.createElement('div'); d.className = 'line ' + m.source;
+        d.innerHTML = `<span class="who">${m.source === 'system' ? '对方' : '我'} ${m.time}</span>`;
+        d.append(document.createTextNode(m.text));
+        $('transcript').append(d); $('transcript').scrollTop = 1e9;
+        if (m.source === 'system') { const q = $('question'); q.value = (q.value ? q.value + ' ' : '') + m.text; }
+        break;
+      }
+      case 'answer_start': buf.answer = ''; scheduleRender('answer'); break;
+      case 'answer_delta': buf.answer += m.text; scheduleRender('answer'); break;
+      case 'answer_end': break;
+      case 'feedback_start': buf.feedback = ''; scheduleRender('feedback'); break;
+      case 'feedback_delta': buf.feedback += m.text; scheduleRender('feedback'); break;
+      case 'practice_question':
+        $('pq').textContent = m.text; $('myAnswer').value = ''; buf.feedback = ''; scheduleRender('feedback');
+        if ($('speak').checked && 'speechSynthesis' in window) {
+          speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(m.text); u.lang = /[一-鿿]/.test(m.text) ? 'zh-CN' : 'en-US';
+          speechSynthesis.speak(u);
+        }
+        break;
+      case 'practice_transcribing': $('myAnswer').placeholder = '转写中…'; break;
+      case 'practice_transcript': {
+        const a = $('myAnswer'); a.value = (a.value ? a.value + '\n' : '') + (m.text || '');
+        a.placeholder = '点「开始作答」口头回答，或直接在这里打字';
+        if (!m.text) showErr('没识别到语音，检查一下麦克风');
+        break;
+      }
+    }
+  };
+}
+
+// 按钮
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  $('tab-practice').classList.toggle('hidden', tab !== 'practice');
+  $('tab-assist').classList.toggle('hidden', tab !== 'assist');
+});
+$('nextQ').onclick = () => { speechSynthesis?.cancel(); send({ type:'practice_next', category:$('category').value }); };
+$('recBtn').onclick = () => { speechSynthesis?.cancel(); send({ type: st.recording ? 'practice_record_stop' : 'practice_record_start' }); };
+$('submitBtn').onclick = () => send({ type:'practice_submit', text:$('myAnswer').value });
+$('liveBtn').onclick = () => send({ type: st.live ? 'live_stop' : 'live_start' });
+let lastQ = '';
+$('answerBtn').onclick = () => {
+  const q = $('question').value.trim();
+  if (!q) return showErr('先输入或说出一个问题');
+  lastQ = q; send({ type:'answer', question:q }); $('question').value = '';
+};
+$('diffBtn').onclick = () => lastQ ? send({ type:'answer', question:lastQ, different:true }) : showErr('还没有生成过答案');
+$('clearBtn').onclick = () => { $('question').value=''; $('transcript').innerHTML=''; buf.answer=''; lastQ=''; scheduleRender('answer'); send({ type:'clear_context' }); };
+
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey && e.key === 'Enter')) return;
+  e.preventDefault();
+  if (tab === 'practice') (e.shiftKey ? $('submitBtn') : $('recBtn')).click();
+  else (st.live ? $('answerBtn') : $('liveBtn')).click();
+});
+
+fetch('/api/categories').then(r => r.json()).then(cs => {
+  for (const c of cs) { const o = document.createElement('option'); o.value = o.textContent = c; $('category').append(o); }
+});
+connect();
+</script>
+</body>
+</html>
