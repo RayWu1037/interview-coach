@@ -10,6 +10,30 @@ import numpy as np
 
 SR = 16000  # whisper 需要 16 kHz 单声道 float32
 
+# PortAudio 的初始化/终止不是线程安全的：两个采集线程同时 PyAudio() 会直接访问冲突崩溃。
+# 所以全进程共用一个 PyAudio 实例（引用计数），初始化、开关流、终止都在这把锁里做。
+_PA_LOCK = threading.Lock()
+_pa = None
+_pa_refs = 0
+
+
+def _pa_acquire(pyaudio):
+    global _pa, _pa_refs
+    with _PA_LOCK:
+        if _pa is None:
+            _pa = pyaudio.PyAudio()
+        _pa_refs += 1
+        return _pa
+
+
+def _pa_release():
+    global _pa, _pa_refs
+    with _PA_LOCK:
+        _pa_refs -= 1
+        if _pa_refs <= 0 and _pa is not None:
+            _pa.terminate()
+            _pa, _pa_refs = None, 0
+
 
 def to_mono_16k(data: bytes, channels: int, rate: int) -> np.ndarray:
     a = np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
@@ -41,18 +65,24 @@ class AudioSource(threading.Thread):
             if self.on_error:
                 self.on_error(self.source, "未安装 pyaudiowpatch（仅支持 Windows）")
             return
-        p = pyaudio.PyAudio()
+        try:
+            p = _pa_acquire(pyaudio)
+        except Exception as e:
+            if self.on_error:
+                self.on_error(self.source, f"{type(e).__name__}: {e}")
+            return
         stream = None
         try:
-            if self.source == "system":
-                dev = p.get_default_wasapi_loopback()
-            else:
-                dev = p.get_default_input_device_info()
-            ch = max(1, int(dev["maxInputChannels"]))
-            rate = int(dev["defaultSampleRate"])
-            frames = int(rate * 0.1)
-            stream = p.open(format=pyaudio.paInt16, channels=ch, rate=rate, input=True,
-                            input_device_index=dev["index"], frames_per_buffer=frames)
+            with _PA_LOCK:
+                if self.source == "system":
+                    dev = p.get_default_wasapi_loopback()
+                else:
+                    dev = p.get_default_input_device_info()
+                ch = max(1, int(dev["maxInputChannels"]))
+                rate = int(dev["defaultSampleRate"])
+                frames = int(rate * 0.1)
+                stream = p.open(format=pyaudio.paInt16, channels=ch, rate=rate, input=True,
+                                input_device_index=dev["index"], frames_per_buffer=frames)
             while not self._stop.is_set():
                 # loopback 在没有声音播放时 read 会阻塞，所以先查可读量
                 if stream.get_read_available() < frames:
@@ -66,11 +96,12 @@ class AudioSource(threading.Thread):
         finally:
             if stream is not None:
                 try:
-                    stream.stop_stream()
-                    stream.close()
+                    with _PA_LOCK:
+                        stream.stop_stream()
+                        stream.close()
                 except Exception:
                     pass
-            p.terminate()
+            _pa_release()
 
 
 class Segmenter:

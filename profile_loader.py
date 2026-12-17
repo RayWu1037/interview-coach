@@ -20,13 +20,18 @@ def load_text(path) -> str:
     return text.strip()[:MAX_CHARS]
 
 
-def load_profile(cfg, base: Path) -> dict:
+def load_profile(cfg, base: Path, errors: dict | None = None) -> dict:
+    """单个文件读不了（比如 PDF 损坏）不会抛异常：该项返回空串，原因写进 errors[key]。"""
     def resolve(key):
         v = cfg.get(key)
         return (base / v) if v else None
 
-    return {
-        "resume": load_text(resolve("resume")),
-        "job": load_text(resolve("job")),
-        "notes": load_text(resolve("notes")),
-    }
+    out = {}
+    for key in ("resume", "job", "notes"):
+        try:
+            out[key] = load_text(resolve(key))
+        except Exception as e:
+            out[key] = ""
+            if errors is not None:
+                errors[key] = f"{cfg.get(key)}: {type(e).__name__}: {e}"
+    return out

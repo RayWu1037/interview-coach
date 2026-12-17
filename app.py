@@ -138,10 +138,17 @@ async def run_exclusive(coro_fn, *args):
         await S.broadcast({"type": "error", "msg": "上一个请求还在生成中"})
         return
     S.busy = True
-    # 每次都重新读简历/JD，改了文件不用重启
-    S.profile = await asyncio.to_thread(load_profile, CFG.get("profile", {}), BASE)
-    await S.broadcast(S.status())
     try:
+        # 每次都重新读简历/JD，改了文件不用重启；读失败的文件沿用上次读到的内容
+        errors: dict = {}
+        fresh = await asyncio.to_thread(load_profile, CFG.get("profile", {}), BASE, errors)
+        for key in errors:
+            fresh[key] = S.profile.get(key, "")
+        S.profile = fresh
+        if errors:
+            await S.broadcast({"type": "error",
+                               "msg": "资料读取失败，沿用上次内容：" + "；".join(errors.values())})
+        await S.broadcast(S.status())
         await coro_fn(*args)
     finally:
         S.busy = False
